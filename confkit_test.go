@@ -496,3 +496,55 @@ func TestWriteExampleAndMarkdownUseContractMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteExampleRejectsInvalidDefaults(t *testing.T) {
+	contract := conf.Contract(
+		conf.Int("PORT").Default(0).Min(1),
+	)
+
+	var out strings.Builder
+	err := conf.WriteExample(contract, &out)
+	if err == nil {
+		t.Fatal("expected invalid default error")
+	}
+	var configErr *conf.Error
+	if !errors.As(err, &configErr) {
+		t.Fatalf("expected *conf.Error, got %T", err)
+	}
+	if issue := configErr.Issues[0]; issue.Key != "PORT" || issue.Code != "min" {
+		t.Fatalf("unexpected issue: %#v", issue)
+	}
+}
+
+func TestWriteExampleEscapesValuesItCanReadBack(t *testing.T) {
+	type config struct {
+		Token string   `conf:"TOKEN"`
+		Hosts []string `conf:"HOSTS"`
+	}
+
+	contract := conf.Contract(
+		conf.String("TOKEN").Default(`abc#123 "quoted"`),
+		conf.List("HOSTS").Separator(";").Default([]string{"api#1", "worker two"}),
+	)
+
+	var envOut strings.Builder
+	if err := conf.WriteExample(contract, &envOut); err != nil {
+		t.Fatalf("WriteExample returned error: %v", err)
+	}
+	want := "TOKEN=\"abc#123 \\\"quoted\\\"\"\n\nHOSTS=\"api#1;worker two\"\n"
+	if envOut.String() != want {
+		t.Fatalf("unexpected .env.example:\nwant:\n%s\ngot:\n%s", want, envOut.String())
+	}
+
+	path := t.TempDir() + "/.env"
+	if err := os.WriteFile(path, []byte(envOut.String()), 0o600); err != nil {
+		t.Fatalf("write generated env: %v", err)
+	}
+	cfg, err := conf.Load[config](contract, conf.WithDotEnv(path))
+	if err != nil {
+		t.Fatalf("Load generated example: %v", err)
+	}
+	if cfg.Token != `abc#123 "quoted"` || strings.Join(cfg.Hosts, "|") != "api#1|worker two" {
+		t.Fatalf("generated example did not round-trip: %#v", cfg)
+	}
+}

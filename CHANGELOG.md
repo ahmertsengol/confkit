@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.2 - 2026-07-11
+
+- Validate default values before generating `.env.example` or Markdown docs.
+- Quote generated `.env.example` values when needed so they can be read back.
+
 ## v0.1.1 - 2026-07-11
 
 - Lowered the module Go version to `1.21`.

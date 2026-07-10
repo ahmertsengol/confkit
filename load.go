@@ -139,6 +139,21 @@ func (c *ConfigContract) validate() []Issue {
 	return issues
 }
 
+func (c *ConfigContract) validateDefaults() []Issue {
+	if c == nil {
+		return nil
+	}
+	var issues []Issue
+	for _, spec := range c.fields {
+		if spec == nil || !spec.hasDefault {
+			continue
+		}
+		_, validationIssues := validateValue(spec.defaultValue, spec)
+		issues = append(issues, validationIssues...)
+	}
+	return issues
+}
+
 // LoadEnv loads a struct directly from the process environment using conf tags
 // and field types. Missing values leave the field's zero value unchanged.
 func LoadEnv[T any]() (T, error) {

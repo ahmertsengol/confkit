@@ -95,6 +95,7 @@ defaults < dotenv files < process environment < explicit sources
 - Secret fields are redacted in errors and generated examples.
 - Contract errors, parse errors, and validation errors are returned together as `*confkit.Error`.
 - `Contract(...).Strict()` rejects exported struct fields that are not present in the contract.
+- Generated examples validate defaults and quote values when needed so the output can be read back by `confkit`.
 
 Dotenv support is intentionally minimal and meant for local development. It
 supports common `KEY=value`, `export KEY=value`, quoted values, and inline

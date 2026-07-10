@@ -3,6 +3,7 @@ package confkit
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -12,6 +13,9 @@ func WriteExample(contract *ConfigContract, writer io.Writer) error {
 		contract = Contract()
 	}
 	if issues := contract.validate(); len(issues) > 0 {
+		return &Error{Issues: issues}
+	}
+	if issues := contract.validateDefaults(); len(issues) > 0 {
 		return &Error{Issues: issues}
 	}
 	for i, spec := range contract.fields {
@@ -27,7 +31,7 @@ func WriteExample(contract *ConfigContract, writer io.Writer) error {
 		}
 		value := ""
 		if spec.hasDefault && !spec.secret {
-			value = defaultStringForSpec(spec)
+			value = dotEnvValue(defaultStringForSpec(spec))
 		}
 		if _, err := fmt.Fprintf(writer, "%s=%s\n", spec.key, value); err != nil {
 			return err
@@ -42,6 +46,9 @@ func WriteMarkdown(contract *ConfigContract, writer io.Writer) error {
 		contract = Contract()
 	}
 	if issues := contract.validate(); len(issues) > 0 {
+		return &Error{Issues: issues}
+	}
+	if issues := contract.validateDefaults(); len(issues) > 0 {
 		return &Error{Issues: issues}
 	}
 	if _, err := fmt.Fprintln(writer, "| Key | Type | Required | Default | Secret | Description |"); err != nil {
@@ -88,4 +95,29 @@ func defaultStringForSpec(spec *fieldSpec) string {
 		return spec.formatDefault(spec.defaultValue)
 	}
 	return defaultString(spec.defaultValue)
+}
+
+func dotEnvValue(value string) string {
+	if value == "" {
+		return ""
+	}
+	if !needsDotEnvQuoting(value) {
+		return value
+	}
+	return strconv.Quote(value)
+}
+
+func needsDotEnvQuoting(value string) bool {
+	for i, r := range value {
+		if r == '\n' || r == '\r' || r == '"' || r == '\'' {
+			return true
+		}
+		if r == '#' && (i == 0 || value[i-1] == ' ' || value[i-1] == '\t') {
+			return true
+		}
+		if r == ' ' || r == '\t' {
+			return true
+		}
+	}
+	return false
 }
