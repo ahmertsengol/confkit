@@ -9,9 +9,9 @@ import (
 
 func ExampleLoad() {
 	type Config struct {
-		Port        int    `conf:"PORT"`
-		DatabaseURL string `conf:"DATABASE_URL"`
-		Env         string `conf:"ENV"`
+		Port        int
+		DatabaseURL string
+		Env         string
 	}
 
 	cfg, err := conf.Load[Config](
@@ -19,7 +19,7 @@ func ExampleLoad() {
 			conf.Int("PORT").Default(8080).Min(1).Max(65535),
 			conf.String("DATABASE_URL").Required().URL(),
 			conf.Enum("ENV", "development", "staging", "production").Default("development"),
-		),
+		).Strict(),
 		conf.WithSource(conf.MapSource(map[string]string{
 			"DATABASE_URL": "https://db.example.com/app",
 		})),

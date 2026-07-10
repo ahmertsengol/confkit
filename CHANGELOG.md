@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.1 - 2026-07-11
+
+- Lowered the module Go version to `1.21`.
+- Added typed custom validators for int, float, bool, duration, enum, and list fields.
+- Made strict-mode unconfigured field errors deterministic.
+- Fixed generated defaults for list fields with custom separators.
+- Updated examples to prefer tagless struct mapping with strict contracts.
+
 ## v0.1.0 - 2026-07-11
 
 - Initial `confkit` package with typed config contracts.

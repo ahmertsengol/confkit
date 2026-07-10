@@ -55,6 +55,7 @@ type fieldSpec struct {
 	secret         bool
 	description    string
 	parse          func(raw string, spec *fieldSpec) (any, *Issue)
+	formatDefault  func(value any) string
 	validators     []validator
 	contractIssues []Issue
 }
@@ -227,12 +228,7 @@ func (f *StringField) NonEmpty() *StringField {
 }
 
 func (f *StringField) Validate(code, message string, fn func(string) bool) *StringField {
-	if strings.TrimSpace(code) == "" {
-		code = CodeInvalidContract
-	}
-	if strings.TrimSpace(message) == "" {
-		message = "Custom validation failed."
-	}
+	code, message = normalizeCustomValidation(code, message)
 	if fn == nil {
 		f.contractIssues = append(f.contractIssues, Issue{
 			Key:     f.key,
@@ -318,6 +314,27 @@ func (f *IntField) Max(max int) *IntField {
 	return f
 }
 
+func (f *IntField) Validate(code, message string, fn func(int) bool) *IntField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom int validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		number := value.(int)
+		if fn(number) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
+}
+
 // FloatField validates float64 configuration values.
 type FloatField struct {
 	*fieldSpec
@@ -384,6 +401,27 @@ func (f *FloatField) Max(max float64) *FloatField {
 	return f
 }
 
+func (f *FloatField) Validate(code, message string, fn func(float64) bool) *FloatField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom float validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		number := value.(float64)
+		if fn(number) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
+}
+
 // BoolField validates boolean configuration values.
 type BoolField struct {
 	*fieldSpec
@@ -426,6 +464,27 @@ func (f *BoolField) Desc(description string) *BoolField {
 
 func (f *BoolField) Description(description string) *BoolField {
 	return f.Desc(description)
+}
+
+func (f *BoolField) Validate(code, message string, fn func(bool) bool) *BoolField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom bool validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		boolean := value.(bool)
+		if fn(boolean) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
 }
 
 // DurationField validates time.Duration configuration values.
@@ -494,6 +553,27 @@ func (f *DurationField) Max(max time.Duration) *DurationField {
 	return f
 }
 
+func (f *DurationField) Validate(code, message string, fn func(time.Duration) bool) *DurationField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom duration validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		duration := value.(time.Duration)
+		if fn(duration) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
+}
+
 // EnumField validates a string against a fixed set of values.
 type EnumField struct {
 	*fieldSpec
@@ -554,6 +634,27 @@ func (f *EnumField) Description(description string) *EnumField {
 	return f.Desc(description)
 }
 
+func (f *EnumField) Validate(code, message string, fn func(string) bool) *EnumField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom enum validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		str := value.(string)
+		if fn(str) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
+}
+
 // ListField validates comma-separated string lists.
 type ListField struct {
 	*fieldSpec
@@ -579,6 +680,13 @@ func List(key string) *ListField {
 			out = append(out, strings.TrimSpace(part))
 		}
 		return out, nil
+	}
+	field.formatDefault = func(value any) string {
+		list, ok := value.([]string)
+		if !ok {
+			return defaultString(value)
+		}
+		return strings.Join(list, field.separator)
 	}
 	return field
 }
@@ -642,6 +750,27 @@ func (f *ListField) Max(max int) *ListField {
 	return f
 }
 
+func (f *ListField) Validate(code, message string, fn func([]string) bool) *ListField {
+	code, message = normalizeCustomValidation(code, message)
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom list validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		list := value.([]string)
+		if fn(list) {
+			return nil
+		}
+		return issue(spec, code, message)
+	})
+	return f
+}
+
 func assignable(value any, target reflect.Type) bool {
 	if value == nil {
 		return false
@@ -670,4 +799,14 @@ func validHostname(hostname string) bool {
 		}
 	}
 	return true
+}
+
+func normalizeCustomValidation(code, message string) (string, string) {
+	if strings.TrimSpace(code) == "" {
+		code = CodeCustomValidation
+	}
+	if strings.TrimSpace(message) == "" {
+		message = "Custom validation failed."
+	}
+	return code, message
 }

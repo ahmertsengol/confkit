@@ -3,6 +3,7 @@ package confkit
 import (
 	"fmt"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -86,7 +87,12 @@ func unconfiguredFieldIssues(contract *ConfigContract, fields map[string]reflect
 		configured[spec.key] = struct{}{}
 	}
 	var issues []Issue
+	keys := make([]string, 0, len(fields))
 	for key := range fields {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
 		if _, ok := configured[key]; ok {
 			continue
 		}

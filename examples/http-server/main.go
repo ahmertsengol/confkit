@@ -10,10 +10,10 @@ import (
 )
 
 type Config struct {
-	Port         int           `conf:"PORT"`
-	ReadTimeout  time.Duration `conf:"READ_TIMEOUT"`
-	WriteTimeout time.Duration `conf:"WRITE_TIMEOUT"`
-	Env          string        `conf:"ENV"`
+	Port         int
+	ReadTimeout  time.Duration
+	WriteTimeout time.Duration
+	Env          string
 }
 
 func main() {
@@ -22,7 +22,7 @@ func main() {
 		conf.Duration("READ_TIMEOUT").Default(5*time.Second).Min(time.Second).Desc("HTTP read timeout"),
 		conf.Duration("WRITE_TIMEOUT").Default(10*time.Second).Min(time.Second).Desc("HTTP write timeout"),
 		conf.Enum("ENV", "development", "staging", "production").Default("development"),
-	), conf.WithDotEnv(".env"))
+	).Strict(), conf.WithDotEnv(".env"))
 	if err != nil {
 		log.Fatal(err)
 	}

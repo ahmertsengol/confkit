@@ -343,6 +343,49 @@ func TestCustomValidatorCanAddDomainRules(t *testing.T) {
 	}
 }
 
+func TestCustomValidatorFallbacksAndNonStringFields(t *testing.T) {
+	type config struct {
+		Port    int           `conf:"PORT"`
+		Ratio   float64       `conf:"RATIO"`
+		Timeout time.Duration `conf:"TIMEOUT"`
+		Hosts   []string      `conf:"HOSTS"`
+		Debug   bool          `conf:"DEBUG"`
+		Env     string        `conf:"ENV"`
+	}
+
+	_, err := conf.Load[config](
+		conf.Contract(
+			conf.Int("PORT").Validate("", "", func(value int) bool { return value%2 == 0 }),
+			conf.Float("RATIO").Validate("invalid_ratio", "Ratio must be below 1.", func(value float64) bool { return value < 1 }),
+			conf.Duration("TIMEOUT").Validate("invalid_timeout", "Timeout must be positive.", func(value time.Duration) bool { return value > 0 }),
+			conf.List("HOSTS").Validate("invalid_hosts", "At least two hosts are required.", func(value []string) bool { return len(value) >= 2 }),
+			conf.Bool("DEBUG").Validate("debug_disabled", "Debug must be disabled.", func(value bool) bool { return !value }),
+			conf.Enum("ENV", "development", "staging", "production").Validate("invalid_runtime_env", "Runtime env must not be development.", func(value string) bool { return value != "development" }),
+		),
+		conf.WithSource(conf.MapSource(map[string]string{
+			"PORT":    "3",
+			"RATIO":   "2",
+			"TIMEOUT": "0s",
+			"HOSTS":   "api",
+			"DEBUG":   "true",
+			"ENV":     "development",
+		})),
+	)
+	if err == nil {
+		t.Fatal("expected custom validation errors")
+	}
+	var configErr *conf.Error
+	if !errors.As(err, &configErr) {
+		t.Fatalf("expected *conf.Error, got %T", err)
+	}
+	wantCodes := []string{"custom_validation", "invalid_ratio", "invalid_timeout", "invalid_hosts", "debug_disabled", "invalid_runtime_env"}
+	for i, want := range wantCodes {
+		if configErr.Issues[i].Code != want {
+			t.Fatalf("issue %d code: want %q got %q", i, want, configErr.Issues[i].Code)
+		}
+	}
+}
+
 func TestUnknownContractFieldReturnsExplicitIssue(t *testing.T) {
 	clearEnv(t, "PORT", "MISSING_FIELD")
 
@@ -377,8 +420,9 @@ func TestUnknownContractFieldReturnsExplicitIssue(t *testing.T) {
 
 func TestStrictRejectsStructFieldsMissingFromContract(t *testing.T) {
 	type config struct {
-		Port        int    `conf:"PORT"`
-		DatabaseURL string `conf:"DATABASE_URL"`
+		Port        int
+		APIKey      string
+		DatabaseURL string
 	}
 
 	_, err := conf.Load[config](
@@ -391,11 +435,14 @@ func TestStrictRejectsStructFieldsMissingFromContract(t *testing.T) {
 	if !errors.As(err, &configErr) {
 		t.Fatalf("expected *conf.Error, got %T", err)
 	}
-	if len(configErr.Issues) != 1 {
-		t.Fatalf("expected one issue, got %#v", configErr.Issues)
+	if len(configErr.Issues) != 2 {
+		t.Fatalf("expected two issues, got %#v", configErr.Issues)
 	}
-	if issue := configErr.Issues[0]; issue.Key != "DATABASE_URL" || issue.Code != "unconfigured_field" {
-		t.Fatalf("unexpected issue: %#v", issue)
+	wantKeys := []string{"API_KEY", "DATABASE_URL"}
+	for i, want := range wantKeys {
+		if issue := configErr.Issues[i]; issue.Key != want || issue.Code != "unconfigured_field" {
+			t.Fatalf("issue %d: want key %q with unconfigured_field, got %#v", i, want, issue)
+		}
 	}
 }
 
@@ -421,13 +468,14 @@ func TestWriteExampleAndMarkdownUseContractMetadata(t *testing.T) {
 		conf.Int("PORT").Default(8080).Desc("HTTP server port"),
 		conf.String("DATABASE_URL").Required().URL().Desc("Primary database connection URL"),
 		conf.String("JWT_SECRET").Required().Secret().Desc("JWT signing secret"),
+		conf.List("HOSTS").Separator(";").Default([]string{"api", "worker"}).Desc("Allowed host names"),
 	)
 
 	var envOut strings.Builder
 	if err := conf.WriteExample(contract, &envOut); err != nil {
 		t.Fatalf("WriteExample returned error: %v", err)
 	}
-	wantEnv := "# HTTP server port\nPORT=8080\n\n# Primary database connection URL\nDATABASE_URL=\n\n# JWT signing secret\nJWT_SECRET=\n"
+	wantEnv := "# HTTP server port\nPORT=8080\n\n# Primary database connection URL\nDATABASE_URL=\n\n# JWT signing secret\nJWT_SECRET=\n\n# Allowed host names\nHOSTS=api;worker\n"
 	if envOut.String() != wantEnv {
 		t.Fatalf("unexpected .env.example:\nwant:\n%s\ngot:\n%s", wantEnv, envOut.String())
 	}
@@ -441,6 +489,7 @@ func TestWriteExampleAndMarkdownUseContractMetadata(t *testing.T) {
 		"| PORT | int | no | 8080 | no | HTTP server port |",
 		"| DATABASE_URL | string | yes |  | no | Primary database connection URL |",
 		"| JWT_SECRET | string | yes |  | yes | JWT signing secret |",
+		"| HOSTS | list | no | api;worker | no | Allowed host names |",
 	} {
 		if !strings.Contains(mdOut.String(), fragment) {
 			t.Fatalf("markdown missing %q:\n%s", fragment, mdOut.String())

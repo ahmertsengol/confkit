@@ -9,10 +9,10 @@ import (
 )
 
 type Config struct {
-	Port        int    `conf:"PORT"`
-	DatabaseURL string `conf:"DATABASE_URL"`
-	JWTSecret   string `conf:"JWT_SECRET"`
-	Env         string `conf:"ENV"`
+	Port        int
+	DatabaseURL string
+	JWTSecret   string
+	Env         string
 }
 
 func main() {
@@ -23,7 +23,7 @@ func main() {
 		conf.Enum("ENV", "development", "staging", "production").Default("development"),
 	)
 
-	cfg, err := conf.Load[Config](contract, conf.WithDotEnv(".env"))
+	cfg, err := conf.Load[Config](contract.Strict(), conf.WithDotEnv(".env"))
 	if err != nil {
 		log.Fatal(err)
 	}

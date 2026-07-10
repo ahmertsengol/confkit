@@ -27,7 +27,7 @@ func WriteExample(contract *ConfigContract, writer io.Writer) error {
 		}
 		value := ""
 		if spec.hasDefault && !spec.secret {
-			value = defaultString(spec.defaultValue)
+			value = defaultStringForSpec(spec)
 		}
 		if _, err := fmt.Fprintf(writer, "%s=%s\n", spec.key, value); err != nil {
 			return err
@@ -61,7 +61,7 @@ func WriteMarkdown(contract *ConfigContract, writer io.Writer) error {
 		}
 		defaultValue := ""
 		if spec.hasDefault && !spec.secret {
-			defaultValue = defaultString(spec.defaultValue)
+			defaultValue = defaultStringForSpec(spec)
 		}
 		if _, err := fmt.Fprintf(
 			writer,
@@ -81,4 +81,11 @@ func WriteMarkdown(contract *ConfigContract, writer io.Writer) error {
 
 func escapeMarkdownCell(value string) string {
 	return strings.ReplaceAll(value, "|", "\\|")
+}
+
+func defaultStringForSpec(spec *fieldSpec) string {
+	if spec.formatDefault != nil {
+		return spec.formatDefault(spec.defaultValue)
+	}
+	return defaultString(spec.defaultValue)
 }

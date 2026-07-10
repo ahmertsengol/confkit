@@ -30,14 +30,14 @@ import (
 )
 
 type Config struct {
-	Port        int    `conf:"PORT"`
-	DatabaseURL string `conf:"DATABASE_URL"`
-	JWTSecret   string `conf:"JWT_SECRET"`
-	Env         string `conf:"ENV"`
+	Port        int
+	DatabaseURL string
+	JWTSecret   string
+	Env         string
 }
 
 func main() {
-cfg, err := conf.Load[Config](conf.Contract(
+	cfg, err := conf.Load[Config](conf.Contract(
 		conf.Int("PORT").
 			Default(8080).
 			Min(1).
@@ -57,7 +57,7 @@ cfg, err := conf.Load[Config](conf.Contract(
 
 		conf.Enum("ENV", "development", "staging", "production").
 			Default("development"),
-	), conf.WithDotEnv(".env"))
+	).Strict(), conf.WithDotEnv(".env"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -114,7 +114,8 @@ cfg, err := conf.LoadEnv[Config]()
 ```
 
 `LoadEnv` does not apply contract validation, required fields, defaults, or
-secret redaction. Fields without a `conf` tag use screaming snake case.
+secret redaction. Fields without a `conf` tag use screaming snake case; tags are
+only needed when the environment key should differ from the field name.
 
 ## Generated files
 
@@ -152,8 +153,9 @@ _ = conf.WriteMarkdown(contract, os.Stdout)
 | Category | API |
 |---|---|
 | Field types | `String`, `Int`, `Float`, `Bool`, `Duration`, `Enum`, `List` |
+| Contract options | `Strict` |
 | Modifiers | `Required`, `Optional`, `Default`, `Secret`, `Description`, `Desc` |
-| Validators | `Min`, `Max`, `Regex`, `URL`, `Email`, `Hostname`, `IP`, `NonEmpty`, `Validate` for custom string rules, enum membership through `Enum` |
+| Validators | `Min`, `Max`, `Regex`, `URL`, `Email`, `Hostname`, `IP`, `NonEmpty`, `Validate` for typed custom rules, enum membership through `Enum` |
 
 ## Notes
 
