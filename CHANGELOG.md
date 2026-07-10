@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-07-11
 
 - Initial `confkit` package with typed config contracts.
 - Added env, dotenv, and map sources with deterministic precedence.
