@@ -58,6 +58,7 @@ type fieldSpec struct {
 	formatDefault  func(value any) string
 	validators     []validator
 	contractIssues []Issue
+	listSeparator  string
 }
 
 func (f *fieldSpec) spec() *fieldSpec {
@@ -665,8 +666,9 @@ type ListField struct {
 func List(key string) *ListField {
 	field := &ListField{
 		fieldSpec: &fieldSpec{
-			key:      key,
-			typeName: "list",
+			key:           key,
+			typeName:      "list",
+			listSeparator: ",",
 		},
 		separator: ",",
 	}
@@ -724,6 +726,7 @@ func (f *ListField) Description(description string) *ListField {
 func (f *ListField) Separator(separator string) *ListField {
 	if separator != "" {
 		f.separator = separator
+		f.listSeparator = separator
 	}
 	return f
 }

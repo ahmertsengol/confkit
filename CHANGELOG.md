@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.3 - 2026-07-11
+
+- Reject generated list defaults that contain the configured list separator.
+- Normalize multiline Markdown table cells generated from defaults and descriptions.
+
 ## v0.1.2 - 2026-07-11
 
 - Validate default values before generating `.env.example` or Markdown docs.

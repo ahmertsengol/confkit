@@ -548,3 +548,43 @@ func TestWriteExampleEscapesValuesItCanReadBack(t *testing.T) {
 		t.Fatalf("generated example did not round-trip: %#v", cfg)
 	}
 }
+
+func TestWriteExampleRejectsListDefaultsContainingSeparator(t *testing.T) {
+	contract := conf.Contract(
+		conf.List("HOSTS").Separator(";").Default([]string{"api;internal"}),
+	)
+
+	var out strings.Builder
+	err := conf.WriteExample(contract, &out)
+	if err == nil {
+		t.Fatal("expected list separator default error")
+	}
+	var configErr *conf.Error
+	if !errors.As(err, &configErr) {
+		t.Fatalf("expected *conf.Error, got %T", err)
+	}
+	if issue := configErr.Issues[0]; issue.Key != "HOSTS" || issue.Code != "invalid_contract" {
+		t.Fatalf("unexpected issue: %#v", issue)
+	}
+}
+
+func TestWriteMarkdownNormalizesMultilineCells(t *testing.T) {
+	contract := conf.Contract(
+		conf.String("TOKEN").
+			Default("line1\nline2").
+			Desc("first line\nsecond line"),
+	)
+
+	var out strings.Builder
+	if err := conf.WriteMarkdown(contract, &out); err != nil {
+		t.Fatalf("WriteMarkdown returned error: %v", err)
+	}
+	if strings.Contains(out.String(), "line1\nline2") || strings.Contains(out.String(), "first line\nsecond line") {
+		t.Fatalf("markdown contains raw multiline cell:\n%s", out.String())
+	}
+	for _, fragment := range []string{"line1 line2", "first line second line"} {
+		if !strings.Contains(out.String(), fragment) {
+			t.Fatalf("markdown missing normalized %q:\n%s", fragment, out.String())
+		}
+	}
+}

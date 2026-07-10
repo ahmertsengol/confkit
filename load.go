@@ -150,6 +150,34 @@ func (c *ConfigContract) validateDefaults() []Issue {
 		}
 		_, validationIssues := validateValue(spec.defaultValue, spec)
 		issues = append(issues, validationIssues...)
+		issues = append(issues, validateListDefault(spec)...)
+	}
+	return issues
+}
+
+func validateListDefault(spec *fieldSpec) []Issue {
+	if spec.typeName != "list" {
+		return nil
+	}
+	list, ok := spec.defaultValue.([]string)
+	if !ok {
+		return []Issue{{
+			Key:     spec.key,
+			Code:    CodeInvalidContract,
+			Message: "List default value must be []string.",
+			Secret:  spec.secret,
+		}}
+	}
+	var issues []Issue
+	for _, item := range list {
+		if strings.Contains(item, spec.listSeparator) {
+			issues = append(issues, Issue{
+				Key:     spec.key,
+				Code:    CodeInvalidContract,
+				Message: fmt.Sprintf("List default item %q contains separator %q and cannot round-trip through .env.example.", item, spec.listSeparator),
+				Secret:  spec.secret,
+			})
+		}
 	}
 	return issues
 }

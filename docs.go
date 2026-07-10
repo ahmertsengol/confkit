@@ -87,7 +87,8 @@ func WriteMarkdown(contract *ConfigContract, writer io.Writer) error {
 }
 
 func escapeMarkdownCell(value string) string {
-	return strings.ReplaceAll(value, "|", "\\|")
+	normalized := strings.Join(strings.Fields(value), " ")
+	return strings.ReplaceAll(normalized, "|", "\\|")
 }
 
 func defaultStringForSpec(spec *fieldSpec) string {
