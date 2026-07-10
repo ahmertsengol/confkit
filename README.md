@@ -3,18 +3,22 @@
 [![CI](https://github.com/ahmertsengol/confkit/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmertsengol/confkit/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ahmertsengol/confkit.svg)](https://pkg.go.dev/github.com/ahmertsengol/confkit)
 
-Typed, validated, secret-safe configuration contracts for Go services.
+Typed configuration loading and validation for Go services.
 
-`confkit` turns scattered `os.Getenv` calls into one startup contract:
+`confkit` defines the environment variables a service expects, validates them at
+startup, assigns typed values into a struct, and can generate `.env.example` or
+Markdown documentation from the same contract.
 
-- load typed structs
-- validate before the service starts
-- redact secrets in errors and generated output
-- generate `.env.example` and Markdown docs from the same source
+It is intentionally env-first. It does not try to be a full configuration system
+for every backend or file format.
 
-It is not trying to replace Viper or Koanf as a full configuration system. It is
-for teams that want an env-first contract: define what your service needs,
-validate it at startup, and keep docs/examples in sync with code.
+## Install
+
+```bash
+go get github.com/ahmertsengol/confkit
+```
+
+## Usage
 
 ```go
 package main
@@ -34,10 +38,25 @@ type Config struct {
 
 func main() {
 	cfg, err := conf.Load[Config](conf.Contract(
-		conf.Int("PORT").Default(8080).Min(1).Max(65535).Description("HTTP server port"),
-		conf.String("DATABASE_URL").Required().URL().Description("Primary database connection URL"),
-		conf.String("JWT_SECRET").Required().Min(32).Secret().Description("JWT signing secret"),
-		conf.Enum("ENV", "development", "staging", "production").Default("development"),
+		conf.Int("PORT").
+			Default(8080).
+			Min(1).
+			Max(65535).
+			Description("HTTP server port"),
+
+		conf.String("DATABASE_URL").
+			Required().
+			URL().
+			Description("Primary database connection URL"),
+
+		conf.String("JWT_SECRET").
+			Required().
+			Min(32).
+			Secret().
+			Description("JWT signing secret"),
+
+		conf.Enum("ENV", "development", "staging", "production").
+			Default("development"),
 	), conf.WithDotEnv(".env"))
 	if err != nil {
 		log.Fatal(err)
@@ -47,11 +66,7 @@ func main() {
 }
 ```
 
-## Why
-
-Broken configuration usually appears late: during deploy, after boot, or inside
-a request path. `confkit` moves those failures to startup and makes the fix
-obvious.
+Example error:
 
 ```txt
 Invalid configuration:
@@ -66,27 +81,21 @@ JWT_SECRET
   Must be at least 32 characters. Current value: [REDACTED].
 ```
 
-## What makes it different
+## Loading rules
 
-| Need | Typical tool | confkit's focus |
-|---|---|---|
-| Many config backends and formats | Viper / Koanf | Keep using those when you need them |
-| Struct tags from env | envconfig / caarlos0/env | Simpler for basic env loading |
-| Dotenv loading | godotenv | Good for loading `.env` into the process |
-| Startup config contract | confkit | Validate, type, redact, and document service config |
+`Load` reads values in this order:
 
-Use `confkit` when you want your configuration to behave like a small schema:
-required keys, defaults, validation rules, secret redaction, and generated docs.
-
-## Install
-
-```bash
-go get github.com/ahmertsengol/confkit
+```txt
+defaults < dotenv files < process environment < explicit sources
 ```
 
-## Simple env loading
+- `WithDotEnv(".env")` ignores a missing file.
+- `WithRequiredDotEnv(path)` returns an error if the file cannot be read.
+- `WithSource(MapSource(...))` is useful for tests and explicit overrides.
+- Secret fields are redacted in errors and generated examples.
+- Contract errors, parse errors, and validation errors are returned together as `*confkit.Error`.
 
-For small programs, use struct tags directly:
+For small programs that only need typed env parsing:
 
 ```go
 type Config struct {
@@ -98,45 +107,15 @@ type Config struct {
 cfg, err := conf.LoadEnv[Config]()
 ```
 
-If a field does not have a `conf` tag, `confkit` maps the field name to
-screaming snake case.
+Fields without a `conf` tag use screaming snake case.
 
-## Sources and precedence
+## Generated files
 
-`Load` uses deterministic precedence:
-
-```txt
-defaults < dotenv files < process environment < explicit sources
-```
-
-Explicit sources are useful in tests:
+The contract can be used to generate `.env.example`:
 
 ```go
-cfg, err := conf.Load[Config](
-	contract,
-	conf.WithSource(conf.MapSource(map[string]string{
-		"PORT": "3000",
-	})),
-)
-```
-
-`WithDotEnv(".env")` ignores a missing file, which keeps production deployments
-from depending on local development files. Use `WithRequiredDotEnv(path)` when a
-file must exist.
-
-## Generate `.env.example`
-
-```go
-contract := conf.Contract(
-	conf.Int("PORT").Default(8080).Description("HTTP server port"),
-	conf.String("DATABASE_URL").Required().URL().Description("Primary database connection URL"),
-	conf.String("JWT_SECRET").Required().Secret().Description("JWT signing secret"),
-)
-
 _ = conf.WriteExample(contract, os.Stdout)
 ```
-
-Output:
 
 ```env
 # HTTP server port
@@ -149,7 +128,7 @@ DATABASE_URL=
 JWT_SECRET=
 ```
 
-## Generate Markdown docs
+It can also generate Markdown documentation:
 
 ```go
 _ = conf.WriteMarkdown(contract, os.Stdout)
@@ -161,7 +140,9 @@ _ = conf.WriteMarkdown(contract, os.Stdout)
 | PORT | int | no | 8080 | no | HTTP server port |
 ```
 
-## Supported fields
+## Supported API
+
+Field types:
 
 - `String`
 - `Int`
@@ -171,15 +152,16 @@ _ = conf.WriteMarkdown(contract, os.Stdout)
 - `Enum`
 - `List`
 
-Common modifiers:
+Modifiers:
 
 - `Required`
 - `Optional`
 - `Default`
 - `Secret`
+- `Description`
 - `Desc`
 
-Common validators:
+Validators:
 
 - `Min`
 - `Max`
@@ -191,15 +173,10 @@ Common validators:
 - `NonEmpty`
 - enum membership through `Enum`
 
-## Safety defaults
+## Notes
 
-- Missing `.env` files are ignored by `WithDotEnv`.
-- Use `WithRequiredDotEnv` for strict file loading.
-- Invalid contracts return aggregate errors instead of panicking.
-- Duplicate contract keys and duplicate struct mappings are rejected.
-- Secret fields are redacted in errors and generated defaults.
-
-## Project status
-
-`confkit` is library-first. Remote providers, hot reload, Vault, Consul, and
-Kubernetes integrations are intentionally outside the first release surface.
+- Duplicate contract keys are rejected.
+- Duplicate struct field mappings are rejected.
+- Invalid regex validators return contract errors instead of panicking.
+- `conf:"-"` skips a struct field.
+- Remote providers, hot reload, Vault, Consul, and Kubernetes integrations are outside the current package scope.
