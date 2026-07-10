@@ -1,0 +1,84 @@
+package confkit
+
+import (
+	"fmt"
+	"io"
+	"strings"
+)
+
+// WriteExample writes a deterministic .env.example from contract metadata.
+func WriteExample(contract *ConfigContract, writer io.Writer) error {
+	if contract == nil {
+		contract = Contract()
+	}
+	if issues := contract.validate(); len(issues) > 0 {
+		return &Error{Issues: issues}
+	}
+	for i, spec := range contract.fields {
+		if i > 0 {
+			if _, err := fmt.Fprintln(writer); err != nil {
+				return err
+			}
+		}
+		if spec.description != "" {
+			if _, err := fmt.Fprintf(writer, "# %s\n", spec.description); err != nil {
+				return err
+			}
+		}
+		value := ""
+		if spec.hasDefault && !spec.secret {
+			value = defaultString(spec.defaultValue)
+		}
+		if _, err := fmt.Fprintf(writer, "%s=%s\n", spec.key, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteMarkdown writes a Markdown table documenting the contract.
+func WriteMarkdown(contract *ConfigContract, writer io.Writer) error {
+	if contract == nil {
+		contract = Contract()
+	}
+	if issues := contract.validate(); len(issues) > 0 {
+		return &Error{Issues: issues}
+	}
+	if _, err := fmt.Fprintln(writer, "| Key | Type | Required | Default | Secret | Description |"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(writer, "|---|---|---|---|---|---|"); err != nil {
+		return err
+	}
+	for _, spec := range contract.fields {
+		required := "no"
+		if spec.required && !spec.hasDefault {
+			required = "yes"
+		}
+		secret := "no"
+		if spec.secret {
+			secret = "yes"
+		}
+		defaultValue := ""
+		if spec.hasDefault && !spec.secret {
+			defaultValue = defaultString(spec.defaultValue)
+		}
+		if _, err := fmt.Fprintf(
+			writer,
+			"| %s | %s | %s | %s | %s | %s |\n",
+			escapeMarkdownCell(spec.key),
+			escapeMarkdownCell(spec.typeName),
+			required,
+			escapeMarkdownCell(defaultValue),
+			secret,
+			escapeMarkdownCell(spec.description),
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func escapeMarkdownCell(value string) string {
+	return strings.ReplaceAll(value, "|", "\\|")
+}
