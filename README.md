@@ -37,7 +37,7 @@ type Config struct {
 }
 
 func main() {
-	cfg, err := conf.Load[Config](conf.Contract(
+cfg, err := conf.Load[Config](conf.Contract(
 		conf.Int("PORT").
 			Default(8080).
 			Min(1).
@@ -94,6 +94,12 @@ defaults < dotenv files < process environment < explicit sources
 - `WithSource(MapSource(...))` is useful for tests and explicit overrides.
 - Secret fields are redacted in errors and generated examples.
 - Contract errors, parse errors, and validation errors are returned together as `*confkit.Error`.
+- `Contract(...).Strict()` rejects exported struct fields that are not present in the contract.
+
+Dotenv support is intentionally minimal and meant for local development. It
+supports common `KEY=value`, `export KEY=value`, quoted values, and inline
+comments. For advanced dotenv behavior, load values with another package and
+pass them through `WithSource`.
 
 For small programs that only need typed env parsing:
 
@@ -107,7 +113,8 @@ type Config struct {
 cfg, err := conf.LoadEnv[Config]()
 ```
 
-Fields without a `conf` tag use screaming snake case.
+`LoadEnv` does not apply contract validation, required fields, defaults, or
+secret redaction. Fields without a `conf` tag use screaming snake case.
 
 ## Generated files
 
@@ -146,12 +153,13 @@ _ = conf.WriteMarkdown(contract, os.Stdout)
 |---|---|
 | Field types | `String`, `Int`, `Float`, `Bool`, `Duration`, `Enum`, `List` |
 | Modifiers | `Required`, `Optional`, `Default`, `Secret`, `Description`, `Desc` |
-| Validators | `Min`, `Max`, `Regex`, `URL`, `Email`, `Hostname`, `IP`, `NonEmpty`, enum membership through `Enum` |
+| Validators | `Min`, `Max`, `Regex`, `URL`, `Email`, `Hostname`, `IP`, `NonEmpty`, `Validate` for custom string rules, enum membership through `Enum` |
 
 ## Notes
 
 - Duplicate contract keys are rejected.
 - Duplicate struct field mappings are rejected.
 - Invalid regex validators return contract errors instead of panicking.
+- `Strict` mode can reject struct fields missing from the contract.
 - `conf:"-"` skips a struct field.
 - Remote providers, hot reload, Vault, Consul, and Kubernetes integrations are outside the current package scope.

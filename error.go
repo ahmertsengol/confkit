@@ -21,6 +21,7 @@ const (
 	CodeInvalidRegex    = "invalid_regex"
 	CodeInvalidContract = "invalid_contract"
 	CodeDuplicateKey    = "duplicate_key"
+	CodeUnconfigured    = "unconfigured_field"
 	CodeUnknown         = "unknown_field"
 )
 

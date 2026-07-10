@@ -39,6 +39,9 @@ func Load[T any](contract *ConfigContract, opts ...Option) (T, error) {
 	}
 
 	issues := append([]Issue(nil), mappingIssues...)
+	if contract.strict {
+		issues = append(issues, unconfiguredFieldIssues(contract, fields)...)
+	}
 	for _, spec := range contract.fields {
 		target, ok := fields[spec.key]
 		if !ok {
@@ -75,6 +78,25 @@ func Load[T any](contract *ConfigContract, opts ...Option) (T, error) {
 		return zero, &Error{Issues: issues}
 	}
 	return result, nil
+}
+
+func unconfiguredFieldIssues(contract *ConfigContract, fields map[string]reflect.Value) []Issue {
+	configured := map[string]struct{}{}
+	for _, spec := range contract.fields {
+		configured[spec.key] = struct{}{}
+	}
+	var issues []Issue
+	for key := range fields {
+		if _, ok := configured[key]; ok {
+			continue
+		}
+		issues = append(issues, Issue{
+			Key:     key,
+			Code:    CodeUnconfigured,
+			Message: "Struct field is not represented in the configuration contract.",
+		})
+	}
+	return issues
 }
 
 func (c *ConfigContract) validate() []Issue {

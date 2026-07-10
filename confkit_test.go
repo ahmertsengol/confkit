@@ -318,6 +318,31 @@ func TestHighValueStringValidators(t *testing.T) {
 	}
 }
 
+func TestCustomValidatorCanAddDomainRules(t *testing.T) {
+	type config struct {
+		Region string `conf:"REGION"`
+	}
+
+	_, err := conf.Load[config](
+		conf.Contract(
+			conf.String("REGION").Required().Validate("invalid_region", "Must be an AWS eu region.", func(value string) bool {
+				return strings.HasPrefix(value, "eu-")
+			}),
+		),
+		conf.WithSource(conf.MapSource(map[string]string{"REGION": "us-east-1"})),
+	)
+	if err == nil {
+		t.Fatal("expected custom validation error")
+	}
+	var configErr *conf.Error
+	if !errors.As(err, &configErr) {
+		t.Fatalf("expected *conf.Error, got %T", err)
+	}
+	if issue := configErr.Issues[0]; issue.Key != "REGION" || issue.Code != "invalid_region" || issue.Message != "Must be an AWS eu region." {
+		t.Fatalf("unexpected issue: %#v", issue)
+	}
+}
+
 func TestUnknownContractFieldReturnsExplicitIssue(t *testing.T) {
 	clearEnv(t, "PORT", "MISSING_FIELD")
 
@@ -346,6 +371,30 @@ func TestUnknownContractFieldReturnsExplicitIssue(t *testing.T) {
 		t.Fatalf("expected one issue, got %#v", configErr.Issues)
 	}
 	if issue := configErr.Issues[0]; issue.Key != "MISSING_FIELD" || issue.Code != "unknown_field" {
+		t.Fatalf("unexpected issue: %#v", issue)
+	}
+}
+
+func TestStrictRejectsStructFieldsMissingFromContract(t *testing.T) {
+	type config struct {
+		Port        int    `conf:"PORT"`
+		DatabaseURL string `conf:"DATABASE_URL"`
+	}
+
+	_, err := conf.Load[config](
+		conf.Contract(conf.Int("PORT").Default(8080)).Strict(),
+	)
+	if err == nil {
+		t.Fatal("expected strict contract error")
+	}
+	var configErr *conf.Error
+	if !errors.As(err, &configErr) {
+		t.Fatalf("expected *conf.Error, got %T", err)
+	}
+	if len(configErr.Issues) != 1 {
+		t.Fatalf("expected one issue, got %#v", configErr.Issues)
+	}
+	if issue := configErr.Issues[0]; issue.Key != "DATABASE_URL" || issue.Code != "unconfigured_field" {
 		t.Fatalf("unexpected issue: %#v", issue)
 	}
 }

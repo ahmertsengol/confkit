@@ -14,6 +14,7 @@ import (
 // and documentation metadata used by Load.
 type ConfigContract struct {
 	fields []*fieldSpec
+	strict bool
 }
 
 // Contract creates a configuration contract from field builders.
@@ -26,6 +27,16 @@ func Contract(fields ...Field) *ConfigContract {
 		specs = append(specs, field.spec())
 	}
 	return &ConfigContract{fields: specs}
+}
+
+// Strict rejects exported struct fields that are not represented in the
+// contract. It is useful for service configuration where zero-value drift should
+// be treated as a startup error.
+func (c *ConfigContract) Strict() *ConfigContract {
+	if c != nil {
+		c.strict = true
+	}
+	return c
 }
 
 // Field is implemented by all configuration field builders.
@@ -211,6 +222,32 @@ func (f *StringField) NonEmpty() *StringField {
 			return nil
 		}
 		return issue(spec, CodeNonEmpty, "Must not be empty.")
+	})
+	return f
+}
+
+func (f *StringField) Validate(code, message string, fn func(string) bool) *StringField {
+	if strings.TrimSpace(code) == "" {
+		code = CodeInvalidContract
+	}
+	if strings.TrimSpace(message) == "" {
+		message = "Custom validation failed."
+	}
+	if fn == nil {
+		f.contractIssues = append(f.contractIssues, Issue{
+			Key:     f.key,
+			Code:    CodeInvalidContract,
+			Message: "Custom string validator must not be nil.",
+			Secret:  f.secret,
+		})
+		return f
+	}
+	f.validators = append(f.validators, func(value any, spec *fieldSpec) *Issue {
+		str := value.(string)
+		if fn(str) {
+			return nil
+		}
+		return issue(spec, code, message)
 	})
 	return f
 }
