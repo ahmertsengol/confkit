@@ -142,36 +142,11 @@ _ = conf.WriteMarkdown(contract, os.Stdout)
 
 ## Supported API
 
-Field types:
-
-- `String`
-- `Int`
-- `Float`
-- `Bool`
-- `Duration`
-- `Enum`
-- `List`
-
-Modifiers:
-
-- `Required`
-- `Optional`
-- `Default`
-- `Secret`
-- `Description`
-- `Desc`
-
-Validators:
-
-- `Min`
-- `Max`
-- `Regex`
-- `URL`
-- `Email`
-- `Hostname`
-- `IP`
-- `NonEmpty`
-- enum membership through `Enum`
+| Category | API |
+|---|---|
+| Field types | `String`, `Int`, `Float`, `Bool`, `Duration`, `Enum`, `List` |
+| Modifiers | `Required`, `Optional`, `Default`, `Secret`, `Description`, `Desc` |
+| Validators | `Min`, `Max`, `Regex`, `URL`, `Email`, `Hostname`, `IP`, `NonEmpty`, enum membership through `Enum` |
 
 ## Notes
 
